@@ -1,103 +1,122 @@
-import Image from "next/image";
+"use client";
+import React, { useState } from "react";
+import UploadCard from "../components/UploadCard";
+import UploadedFileList from "../components/UploadedFileList";
+import TemplateTypeSelector from "../components/TemplateTypeSelector";
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [dataFiles, setDataFiles] = useState<File[]>([]);
+  const [pptxUrl, setPptxUrl] = useState<string | null>(null);
+  const [downloadName, setDownloadName] = useState<string>("output.pptx");
+  const [loading, setLoading] = useState<boolean>(false);
+  const [templateType, setTemplateType] = useState<string>("");
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
+  // Add new data files to the list
+  const handleDataFilesChange = (files: FileList) => {
+    setDataFiles((prev) => [...prev, ...Array.from(files)]);
+  };
+
+  // Remove a data file from the list
+  const removeDataFile = (idx: number) => {
+    setDataFiles((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleGenerate = async () => {
+    if (!templateType || dataFiles.length === 0) {
+      alert("Please select a template type and upload at least one data file.");
+      return;
+    }
+
+    setLoading(true);
+    setPptxUrl(null);
+
+    const formData = new FormData();
+    dataFiles.forEach((file) => formData.append("data", file));
+    formData.append("template_type", templateType);
+
+    try {
+      const res = await fetch("http://localhost:5000/api/generate", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        alert("Failed to generate PowerPoint");
+        setLoading(false);
+        return;
+      }
+
+      let filename = "output.pptx";
+      const contentDisposition = res.headers.get("Content-Disposition");
+      if (contentDisposition) {
+        const match = contentDisposition.match(/filename="?([^"]+)"?/);
+        if (match && match[1]) filename = match[1];
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      setPptxUrl(url);
+      setDownloadName(filename);
+
+    } catch (err) {
+      alert("An error occurred while generating the PowerPoint.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div style={{ maxWidth: 600, margin: "0 auto", padding: 32 }}>
+      <h2 style={{ textAlign: "center", marginBottom: 32 }}>Generate PowerPoint</h2>
+      {/* Card 1: Template Type */}
+      <div className="card" style={{ marginBottom: 24, padding: 24 }}>
+        <TemplateTypeSelector value={templateType} onChange={setTemplateType} />
+      </div>
+      {/* Card 2: Data Files Upload */}
+      <div className="card" style={{ marginBottom: 24, padding: 24 }}>
+        <h3>Upload Data Files</h3>
+        <UploadCard
+          title=""
+          accept=".csv,.json,.txt,.pdf"
+          onFileSelected={(files) => handleDataFilesChange(files as FileList)}
+          multiple={true}
+        />
+        <UploadedFileList files={dataFiles} onRemove={removeDataFile} />
+      </div>
+      {/* Submit Button */}
+      <div style={{ textAlign: "center" }}>
+        <button
+          style={{
+            padding: "10px 24px",
+            fontSize: 16,
+            background: "#0078d4",
+            color: "#fff",
+            border: "none",
+            borderRadius: 4,
+            cursor: loading ? "not-allowed" : "pointer",
+            opacity: !templateType || dataFiles.length === 0 ? 0.6 : 1,
+            transition: "opacity 0.2s"
+          }}
+          onClick={handleGenerate}
+          disabled={loading || !templateType || dataFiles.length === 0}
+        >
+          {loading ? "Generating..." : "Generate PowerPoint"}
+        </button>
+      </div>
+      {/* Download and Status */}
+      <div style={{ marginTop: 32, textAlign: "center" }}>
+        {loading && (
+          <img src="/loading.gif" alt="Loading..." style={{ width: 64, height: 64, margin: "40px" }} />
+        )}
+        {!loading && pptxUrl && (
+          <a href={pptxUrl} download={downloadName}>
+            <button style={{ marginTop: "16px" }}>Download PowerPoint</button>
           </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        )}
+        {!loading && !pptxUrl && (
+          <p style={{ color: "#666" }}>Generated PowerPoint will be available for download here.</p>
+        )}
+      </div>
     </div>
   );
 }
