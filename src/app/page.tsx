@@ -35,7 +35,7 @@ export default function Home() {
     formData.append("template_type", templateType);
 
     try {
-      const res = await fetch("http://localhost:5000/api/generate", {
+      const res = await fetch("https://sea-lion-app-d4r3v.ondigitalocean.app/api/generate", {
         method: "POST",
         body: formData,
       });
